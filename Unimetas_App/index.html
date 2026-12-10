@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>UniMetas · Tu carrera, paso a paso</title>
+  <meta name="description" content="UniMetas reúne tu malla curricular con avance, material de estudio, apuntes digitales, reseñas de profesores y la ubicación de tus clases en Univalle Tuluá.">
+  <meta name="theme-color" content="#192A51">
+  <meta property="og:title" content="UniMetas · Cada paso cuenta, cada meta suma">
+  <meta property="og:description" content="Malla curricular interactiva, material de estudio, apuntes y reseñas para estudiantes de Univalle Tuluá.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CO">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="UniMetas">
+  <script>
+    // Aplica el tema guardado antes de pintar, para evitar el parpadeo de claro a oscuro.
+    try {
+      var t = localStorage.getItem("unimetas-tema");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) { /* se usa el tema del dispositivo */ }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="avisos" role="status" aria-live="polite"></div>
+  <noscript>UniMetas necesita JavaScript para funcionar.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

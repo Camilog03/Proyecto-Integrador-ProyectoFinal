@@ -1,0 +1,17 @@
+{
+  "name": "UniMetas",
+  "short_name": "UniMetas",
+  "description": "Malla curricular, materiales, apuntes y reseñas para estudiantes de Univalle Tuluá.",
+  "lang": "es",
+  "start_url": "/inicio",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#192A51",
+  "theme_color": "#192A51",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

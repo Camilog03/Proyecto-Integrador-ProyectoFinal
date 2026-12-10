@@ -1,0 +1,32 @@
+{
+  "name": "unimetas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "UniMetas: malla curricular, materiales, apuntes y reseñas para estudiantes de Univalle Tuluá",
+  "scripts": {
+    "dev": "vite --mode demo",
+    "dev:live": "vite --mode development",
+    "build": "vite build",
+    "build:demo": "vite build --mode demo",
+    "preview": "vite preview",
+    "lint": "eslint src tests scripts supabase/functions",
+    "test": "vitest run tests/unit tests/sql",
+    "test:e2e": "playwright test",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "dependencies": {
+    "@fontsource-variable/urbanist": "^5.3.1",
+    "@fontsource/bebas-neue": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "leaflet": "^1.9.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.65.2",
+    "eslint": "^10.16.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
+}
