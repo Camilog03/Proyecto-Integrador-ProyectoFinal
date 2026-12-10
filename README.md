@@ -4,6 +4,8 @@ UniMetas es una aplicación web para estudiantes de **Ingeniería de Sistemas (p
 
 **App publicada:** https://unimetas.unimetas-uv.workers.dev
 
+[![Pruebas](https://github.com/Camilog03/Proyecto-Integrador-ProyectoFinal/actions/workflows/pruebas.yml/badge.svg?branch=develop)](https://github.com/Camilog03/Proyecto-Integrador-ProyectoFinal/actions/workflows/pruebas.yml)
+
 ## Contenido del repositorio
 
 | Ruta | Qué es |

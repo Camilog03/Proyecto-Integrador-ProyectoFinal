@@ -8,4 +8,6 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
   },
   workers: 1,
+  // En GitHub Actions: errores anotados en el código y un informe HTML que se guarda si algo falla.
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
 });

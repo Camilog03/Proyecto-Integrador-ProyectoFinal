@@ -1,48 +1,88 @@
-# UniMetas
+# UniMetas — guía de desarrollo
 
-Aplicación web (instalable como PWA, responsive) para estudiantes de Ingeniería de Sistemas, Univalle Tuluá: malla curricular interactiva (malla real 3743, Resolución 047/2020), **Mi horario** (se carga desde el Excel de la universidad), ubicación de clases en el mapa, materiales, reseñas, **Tus Apuntes** (cuadernos con lapicero/resaltador/borrador), plan Premium (tarjeta por Wompi o llave Bre-B) y panel de administración.
+Descripción general del proyecto: [README del repositorio](../README.md).
 
-Stack: Vite + JavaScript vanilla + Supabase (Auth, Postgres con RLS, Storage). Despliegue previsto: Cloudflare (estático).
+## Requisitos
+- Node.js 20 o superior.
+- En esta carpeta (`Unimetas_App`):
+  ```bash
+  npm ci
+  ```
 
-## Probar ya (sin Supabase)
-```bash
-npm ci
-npm run dev        # modo demo: datos ficticios en localStorage
+## Dos modos de ejecución
+
+| Modo | Comando | Datos |
+|---|---|---|
+| **Demo** | `npm run dev` | Ficticios, guardados en el navegador (`localStorage`). No necesita Supabase. |
+| **Real** | `npm run dev:live` | Tu proyecto de Supabase, configurado en `.env.local`. |
+
+Las pantallas no saben en qué modo están: usan `api` de `src/services/index.js`, que carga `demo.js` o `supabase.js` según el modo. Los dos adaptadores exponen las mismas funciones.
+
+**Modo demo**
+- Estudiante: en `/login`, botón *Entrar como estudiante de demostración* (Alex, 4.º semestre).
+- Administrador: `/admin/login`, botón de demostración.
+- El pago con tarjeta es **simulado** y la pantalla lo indica.
+- Para probar *Mi horario* sube `tests/fixtures/horario-ejemplo.xlsx`.
+
+**Modo real**
+1. Copia `.env.example` como `.env.local` y completa los valores (ver tabla de abajo).
+2. Ejecuta `npm run dev:live` y abre http://localhost:5173.
+
+La configuración completa de Supabase, Cloudflare y Wompi está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
+## Variables de entorno
+
+**Frontend** (`.env.local`; quedan visibles en el navegador, así que solo van valores públicos):
+
+| Variable | Uso |
+|---|---|
+| `VITE_SUPABASE_URL` | URL del proyecto (`https://TU_REF.supabase.co`). |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clave **pública** (`sb_publishable_…` o `anon`). El build falla si recibe una clave secreta. |
+| `VITE_SITE_URL` | URL pública final; genera `sitemap.xml` y `robots.txt`. |
+| `VITE_PLAN_NAME`, `VITE_PLAN_PRICE_COP` | Nombre y precio del plan. El precio debe ser igual a `PLAN_PRICE_COP` de las funciones. |
+| `VITE_BREB_KEY` | Llave Bre-B que se muestra para el pago manual. |
+| `VITE_CARD_PAYMENTS` | `on` muestra el pago con tarjeta (requiere las Edge Functions desplegadas). |
+| `VITE_CARD_SANDBOX` | `on` muestra el aviso de "modo de pruebas". |
+
+**Edge Functions** (`supabase/functions/.env`; se suben con `supabase secrets set` y **nunca** van al frontend ni a git): `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET`, `PLAN_PRICE_COP`, `SITE_URL`, `WOMPI_ALLOW_PRODUCTION`. Ver [docs/PAGOS.md](docs/PAGOS.md).
+
+## Scripts
+
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` / `npm run dev:live` | Servidor de desarrollo en modo demo / real. |
+| `npm run build` | Compila para producción (exige las variables de Supabase). |
+| `npm run build:demo` | Compila la versión demo. |
+| `npm run deploy` | Compila y publica en Cloudflare (`wrangler.jsonc`). |
+| `npm run lint` | ESLint sobre el código, las pruebas, los scripts y las funciones. |
+| `npm test` | Pruebas unitarias y de la base de datos (PGlite). |
+| `npm run test:e2e` | Pruebas de punta a punta con Playwright (modo demo). |
+| `node scripts/make-seed.mjs` | Regenera `supabase/seed.sql` a partir de `src/services/seedData.js`. |
+
+## Estructura
+
 ```
-- Alumno: botón "Entrar como estudiante de demostración" en `/login`.
-- Admin: `/admin/login` (botón de demostración). El admin solo ve métricas, catálogo, moderación y pagos; nunca apuntes ni datos de alumnos.
-- Tus Apuntes exige plan: en la demo paga con la tarjeta **simulada** en `/plan`, o envía un comprobante Bre-B y apruébalo como admin → Pagos.
-- Mi horario: sube `tests/fixtures/horario-ejemplo.xlsx` (el horario de la sede) y marca tus grupos.
+Unimetas_App/
+├── index.html, vite.config.js      # Entrada; el build rechaza claves secretas y genera sitemap/robots
+├── wrangler.jsonc                   # Publicación en Cloudflare (archivos de dist/ con fallback SPA)
+├── public/                          # Íconos, logos, manifest y service worker (PWA)
+├── src/
+│   ├── main.js, router.js           # Rutas (History API) y carga diferida de pantallas
+│   ├── config.js                    # Lectura de variables VITE_
+│   ├── components/                  # Layout (encabezado, menú), formularios y widgets
+│   ├── lib/                         # Lógica pura: dominio (malla, pagos), horario (.xlsx), i18n, trazos, DOM
+│   ├── pages/                       # Una pantalla por archivo; pages/admin/ para el administrador
+│   ├── services/                    # Adaptadores demo.js y supabase.js; seedData.js (malla, docentes, sedes)
+│   ├── locales/                     # es.json y en.json
+│   └── style.css
+├── supabase/
+│   ├── migrations/                  # Esquema, RLS y funciones SQL (ejecutar en orden)
+│   ├── seed.sql                     # Programa 3743, malla real, docentes y sedes
+│   └── functions/                   # Edge Functions wompi-checkout y wompi-webhook (Deno)
+├── tests/                           # unit/, sql/, e2e/ y fixtures/
+├── scripts/                         # make-seed.mjs, keys.mjs (revisión de traducciones)
+└── docs/                            # Documentación técnica
+```
 
-## Malla y horario
-- **Malla**: es por programa, no por estudiante (todos los de Sistemas 3743 tienen la misma). La carga el administrador (Contenido → Materias / Malla / Prerrequisitos). Ya viene cargada la real (50 asignaturas, 154 créditos). Cada alumno solo marca su avance.
-- **Horario**: es por estudiante y cambia cada semestre. El alumno descarga su "Horario de Clases" en Excel (.xlsx) del portal y lo sube en *Mi horario*. El archivo se lee en el navegador (sin librerías), se eligen los grupos (uno por materia), se avisan cruces y se guarda solo la lista de clases, privada (ni el admin la ve). Cada clase enlaza a *Ubicación*, que la ubica en la sede correspondiente del mapa.
-- Sedes: Villa Campestre (principal, Calle 43 No. 43-33), Príncipe (Carrera 22 con Calle 42) y Victoria (Carrera 35 No. 33-60), ubicadas con los puntos de OpenStreetMap. El admin puede ajustarlas en Contenido → Sedes.
-
-## Desplegar
-Guía completa paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
-
-## Conectar Supabase real (resumen)
-1. Crea un proyecto en Supabase. Auth → habilita correo; agrega en URL Configuration tu URL local y la de producción.
-2. En el SQL Editor ejecuta `supabase/migrations/20261210000001_unimetas.sql` y luego `supabase/seed.sql` (datos de ejemplo).
-3. Regístrate en la app y vuelve admin con SQL: `update user_roles set role='admin' where user_id = '<tu uuid>';`
-4. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (solo clave pública; **nunca** `service_role`; el build lo rechaza), `VITE_BREB_KEY`, `VITE_PLAN_PRICE_COP`.
-5. `npm run dev:live` / `npm run build`.
-
-## Pago con tarjeta (Wompi)
-Ver [docs/PAGOS.md](docs/PAGOS.md): Edge Functions `wompi-checkout` y `wompi-webhook`, secretos, URL de eventos y tarjetas de prueba.
-
-## Despliegue (no ejecutado)
-`npm run deploy` usa `wrangler.jsonc` (Cloudflare Workers assets, fallback SPA). Requiere cuenta y autorización del equipo.
-
-## Pruebas
-`npm run lint`, `npm test` (unitarias + esquema SQL real con PGlite), `npm run test:e2e` (Playwright, modo demo; requiere `npx playwright install chromium`).
-
-## Qué NO está verificado
-- Nada se ha probado contra un Supabase real ni en Cloudflare (la migración sí corre en PGlite con auth/storage simulados).
-- Accesibilidad WCAG AA: se usó la paleta y buenas prácticas, pero no hay auditoría axe/lector de pantalla documentada.
-- Docentes del seed tomados del horario de la sede.
-- Pago con tarjeta: código y firmas probados localmente; **no** probado contra el sandbox real de Wompi (no hay cuenta configurada). En demo la pasarela es simulada.
-- Prerrequisitos de la malla: transcritos de las flechas del diagrama oficial; conviene que alguien los revise contra el documento de la universidad.
-- Sin notificaciones (fuera de alcance).
-- El teclado/lápiz táctil del cuaderno se probó con ratón, no en tableta real.
+## Documentación
+[Arquitectura](docs/ARQUITECTURA.md) · [Base de datos](docs/BASE_DE_DATOS.md) · [Despliegue](docs/DESPLIEGUE.md) · [Pagos](docs/PAGOS.md) · [Administración](docs/ADMINISTRACION.md) · [Pruebas](docs/PRUEBAS.md)

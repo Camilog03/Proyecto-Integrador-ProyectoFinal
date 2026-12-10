@@ -13,6 +13,22 @@ Desde `Unimetas_App`:
 
 Las pruebas de punta a punta levantan su propio servidor (`vite --mode demo` en el puerto 4310), así que no chocan con un `npm run dev` abierto.
 
+## En GitHub (GitHub Actions)
+
+El workflow `.github/workflows/pruebas.yml`, en la raíz del repositorio, se ejecuta en cada push y pull request a `main` y `develop`. También se puede lanzar a mano desde **Actions → Pruebas → Run workflow**. Pasos:
+
+1. `npm ci`
+2. `npm run lint`
+3. `npm test`
+4. `npm run build:demo`
+5. `npm run test:e2e`
+
+No usa secretos ni toca Supabase, Cloudflare o Wompi: todo corre en modo demo y con PGlite. El build de producción (`npm run build`) no se ejecuta ahí porque necesita las llaves de Supabase.
+
+- El resultado aparece como ✅ o ❌ en cada commit y pull request.
+- Si fallan las pruebas de punta a punta, el informe de Playwright queda como artefacto **informe-playwright** durante 7 días, en la página de esa ejecución.
+- Para exigir que pase antes de hacer merge a `main`, ve a **Settings → Branches → Add branch ruleset**, activa **Require status checks to pass** y elige **Lint, pruebas y build**.
+
 ## Qué cubren
 
 **Unitarias** (`tests/unit/`)
