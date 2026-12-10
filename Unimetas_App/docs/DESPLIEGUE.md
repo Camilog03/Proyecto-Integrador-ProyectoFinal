@@ -1,5 +1,8 @@
 # Despliegue de UniMetas, paso a paso
 
+> **Estado actual:** la app está publicada en https://unimetas.unimetas-uv.workers.dev, conectada a Supabase y con Wompi en modo de pruebas.
+> Esta guía sirve para repetir el proceso desde cero y para actualizar lo que ya está publicado (sección 0).
+
 Al final tendrás:
 - **Supabase**: base de datos, cuentas de usuario, archivos y las funciones de pago.
 - **Cloudflare**: la página pública (`https://unimetas.<tu-subdominio>.workers.dev`).
@@ -12,9 +15,23 @@ Tiempo aproximado: 1 a 2 horas la primera vez. Hazlo **una sola persona del equi
 
 ---
 
-## 0. Requisitos
+## 0. Actualizar lo que ya está publicado
+
+Todos los comandos se ejecutan **dentro de `Unimetas_App`**, la carpeta donde está `package.json`. Desde otra carpeta, npm responde `ENOENT: Could not read package.json`. Para ejecutarlos desde cualquier lugar, usa `npm --prefix "<ruta>/Unimetas_App" run deploy`.
+
+| Cambió… | Qué hacer |
+|---|---|
+| Código del frontend (`src/`, `public/`) | `npm run deploy`. Luego recarga con Ctrl+Shift+R; en el celular, cierra y vuelve a abrir la app. |
+| Una migración nueva en `supabase/migrations/` | Ejecútala en el **SQL Editor** de Supabase. |
+| Una Edge Function | `npx supabase functions deploy <nombre> --project-ref TU_REF` (agrega `--no-verify-jwt` solo para `wompi-webhook`). |
+| `supabase/functions/.env` | `npx supabase secrets set --env-file supabase/functions/.env --project-ref TU_REF`. |
+| Datos del catálogo (malla, docentes, sedes) | Desde la app, en **Admin → Contenido**. |
+
+`TU_REF` son las letras de la URL del proyecto (`https://TU_REF.supabase.co`). También aparece como **Project ID** en **Project Settings → General**.
+
+## Requisitos
 - Node.js 20 o superior (`node -v`).
-- En la carpeta del proyecto: `npm ci`.
+- En la carpeta `Unimetas_App`: `npm ci`.
 - Cuentas gratuitas en: https://supabase.com, https://dash.cloudflare.com y https://comercios.wompi.co.
 
 ---
@@ -27,12 +44,13 @@ Tiempo aproximado: 1 a 2 horas la primera vez. Hazlo **una sola persona del equi
    - **Project URL** (`https://xxxx.supabase.co`) → irá en `VITE_SUPABASE_URL`.
    - **Publishable key** (`sb_publishable_…`) → irá en `VITE_SUPABASE_PUBLISHABLE_KEY`.
    - Si solo ves claves "legacy", usa la **anon** (es pública). **No** copies la `service_role`.
-3. Anota el **Project ref** (la parte `xxxx` de la URL). Lo necesitarás en el paso 5.
+3. Anota el **Project ref** (la parte `xxxx` de la URL, también llamada **Project ID**). Lo necesitarás en el paso 5.
 
 ## 2. Crear las tablas y cargar la malla
 1. En el panel ve a **SQL Editor → New query**.
-2. Abre `supabase/migrations/20261210000001_unimetas.sql`, copia **todo**, pégalo y pulsa **Run**. Debe terminar con "Success".
-   Haz lo mismo, en orden, con las demás migraciones de esa carpeta (por ejemplo `20261210000002_un_solo_pago.sql`).
+2. Ejecuta, **en orden**, cada archivo de `supabase/migrations/`: abre el archivo, copia **todo**, pégalo y pulsa **Run**. Cada uno debe terminar con "Success".
+   - `20261210000001_unimetas.sql`
+   - `20261210000002_un_solo_pago.sql`
 3. Nueva consulta: copia y ejecuta **todo** `supabase/seed.sql`. Esto carga:
    - el programa 3743 y la malla real (50 asignaturas, 154 créditos);
    - los docentes;
@@ -63,12 +81,7 @@ En **Authentication**:
    npm run dev:live
    ```
 3. Abre http://localhost:5173 y **regístrate** con tu correo. Confirma desde el enlace que te llega e ingresa.
-4. **Vuelve tu cuenta administradora.** No se puede desde la app, a propósito. En el SQL Editor:
-   ```sql
-   update public.user_roles set role = 'admin'
-   where user_id = (select id from auth.users where email = 'TU_CORREO');
-   ```
-   Desde ese momento esa cuenta entra solo por `/admin/login`. Para usar la app como estudiante, registra **otra** cuenta.
+4. **Vuelve tu cuenta administradora** (paso a paso en [ADMINISTRACION.md](ADMINISTRACION.md)). Desde ese momento esa cuenta entra solo por `/admin/login`. Para usar la app como estudiante, registra **otra** cuenta.
 
 ## 5. Pago con tarjeta (Wompi, modo de pruebas)
 1. Crea tu cuenta en https://comercios.wompi.co y entra al **modo de pruebas (Sandbox)**.
@@ -85,25 +98,11 @@ En **Authentication**:
    SITE_URL=http://localhost:5173
    ```
    `PLAN_PRICE_COP` debe ser **igual** a `VITE_PLAN_PRICE_COP`.
-4. Sube los secretos y despliega las dos funciones:
+   Revisa que cada secreto esté en su variable: el de **integridad** empieza con `test_integrity_` y el de **eventos** con `test_events_`. Si los intercambias, la función responde `wompi_keys_mismatch`.
+4. Inicia sesión en Supabase, sube los secretos y despliega las dos funciones. `TU_REF` son las letras de la URL del proyecto, sin `https://` ni `.supabase.co`.
    ```bash
    npx supabase login
    ```
-   ```bash
-   npx supabase link --project-ref xxxx
-   ```
-   ```bash
-   npx supabase secrets set --env-file supabase/functions/.env
-   ```
-   ```bash
-   npx supabase functions deploy wompi-checkout
-   ```
-   ```bash
-   npx supabase functions deploy wompi-webhook --no-verify-jwt
-   ```
-   El webhook va sin JWT porque Wompi no tiene sesión de Supabase. La seguridad la da la firma del evento.
-
-   **Si `supabase link` falla**, no lo necesitas: agrega `--project-ref TU_REF` a cada comando.
    ```bash
    npx supabase secrets set --env-file supabase/functions/.env --project-ref TU_REF
    ```
@@ -113,7 +112,7 @@ En **Authentication**:
    ```bash
    npx supabase functions deploy wompi-webhook --no-verify-jwt --project-ref TU_REF
    ```
-   `TU_REF` son solo las letras de la URL del proyecto (`https://TU_REF.supabase.co`), sin `https://` ni `.supabase.co`.
+   El webhook va sin JWT porque Wompi no tiene sesión de Supabase; la seguridad la da la firma del evento. El CLI busca `supabase/functions/<nombre>/index.ts`, por eso los archivos de entrada usan esa extensión.
 5. En Wompi, **Desarrolladores → URL de eventos** (sandbox):
    `https://xxxx.supabase.co/functions/v1/wompi-webhook`
 6. En `.env.local` cambia a `VITE_CARD_PAYMENTS=on`. Reinicia `npm run dev:live`.
@@ -140,7 +139,7 @@ Detalles de seguridad: [PAGOS.md](PAGOS.md).
 
 > **Primera vez en Cloudflare:** la cuenta necesita un subdominio `workers.dev`. Si Wrangler lo pide y responde
 > *"An unexpected error occurred"* con cualquier nombre, regístralo en el panel. Antes, confirma el correo de la cuenta de Cloudflare.
-> 1. Abre **Workers & Pages** en https://dash.cloudflare.com.
+> 1. Abre **Compute → Workers & Pages** en https://dash.cloudflare.com.
 > 2. En el recuadro **Subdomain** (o en el asistente de bienvenida), escribe un nombre de solo letras, números y guiones; **sin puntos**.
 > 3. Vuelve a ejecutar `npm run deploy`.
 >
@@ -157,7 +156,7 @@ Detalles de seguridad: [PAGOS.md](PAGOS.md).
    - **Redirect URLs**: agrega `https://unimetas.tu-subdominio.workers.dev/**`.
 3. Actualiza el secreto `SITE_URL` de las funciones con la URL de Cloudflare:
    ```bash
-   npx supabase secrets set SITE_URL=https://unimetas.tu-subdominio.workers.dev
+   npx supabase secrets set SITE_URL=https://unimetas.tu-subdominio.workers.dev --project-ref TU_REF
    ```
 
 ## 8. Prueba final (hazla en el celular y en el computador)
@@ -192,7 +191,12 @@ Marca cada punto en el informe solo si lo verificaron ustedes:
 | El pago con tarjeta queda "Sin terminar" | El estudiante cerró Wompi o el webhook no llegó. Revisa la URL de eventos y los logs de `wompi-webhook`. |
 | `wompi-webhook` responde 401 | `WOMPI_EVENTS_SECRET` no corresponde al ambiente (`test_` o `prod_`). |
 | El pago aparece rechazado con "El valor cobrado no coincide" | `PLAN_PRICE_COP` y `VITE_PLAN_PRICE_COP` son distintos. |
-| "Pagar con tarjeta" muestra error | Las funciones no están desplegadas o faltan secretos (paso 5). |
+| "Pagar con tarjeta" muestra error | Las funciones no están desplegadas o faltan secretos (paso 5). En **Edge Functions → wompi-checkout → Logs** se ve la causa. |
+| `wompi-checkout` responde `wompi_keys_mismatch` | Los secretos de integridad y de eventos están intercambiados, o son de ambientes distintos. |
+| Registro o ingreso muestran un error con un mensaje de Supabase entre paréntesis | Es el mensaje real de Supabase. Lo más común: límite de correos, Site URL equivocada o **Confirm email** sin SMTP. |
+| `supabase functions deploy` dice *entrypoint path does not exist* | Se ejecutó fuera de `Unimetas_App`, o falta `index.ts` en la carpeta de la función. |
+| `npm run deploy` dice `ENOENT … package.json` | Se ejecutó fuera de `Unimetas_App`. |
+| Wrangler pide un subdominio y responde *An unexpected error occurred* | Registra el subdominio `workers.dev` desde el panel de Cloudflare (**Compute → Workers & Pages**), ver paso 6. |
 | Wompi muestra **403 ERROR (CloudFront)** | Wompi bloqueó la conexión: apaga la VPN o el bloqueador y reintenta desde una conexión en Colombia. Verifica además que la llave sea `pub_test_`. |
 | La URL de Wompi tiene `pub_prod_` | Estás usando llaves de **producción** (cobro real). Para la entrega usa las de pruebas (`pub_test_`, `test_integrity_`, `test_events_`). La función rechaza llaves de producción salvo `WOMPI_ALLOW_PRODUCTION=true`. |
 

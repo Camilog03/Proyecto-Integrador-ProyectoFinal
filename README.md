@@ -1,48 +1,59 @@
-# UniMetas
+# UniMetas — Proyecto Final (Proyecto Integrador I)
 
-Aplicación web (instalable como PWA, responsive) para estudiantes de Ingeniería de Sistemas, Univalle Tuluá: malla curricular interactiva (malla real 3743, Resolución 047/2020), **Mi horario** (se carga desde el Excel de la universidad), ubicación de clases en el mapa, materiales, reseñas, **Tus Apuntes** (cuadernos con lapicero/resaltador/borrador), plan Premium (tarjeta por Wompi o llave Bre-B) y panel de administración.
+UniMetas es una aplicación web para estudiantes de **Ingeniería de Sistemas (programa 3743) de la Universidad del Valle, sede Tuluá**. Reúne en un solo lugar la malla curricular, el horario de clases, la ubicación de los salones, materiales de estudio, reseñas de docentes y cuadernos digitales.
 
-Stack: Vite + JavaScript vanilla + Supabase (Auth, Postgres con RLS, Storage). Despliegue previsto: Cloudflare (estático).
+**App publicada:** https://unimetas.unimetas-uv.workers.dev
 
-## Probar ya (sin Supabase)
-```bash
-npm ci
-npm run dev        # modo demo: datos ficticios en localStorage
+## Contenido del repositorio
+
+| Ruta | Qué es |
+|---|---|
+| `Proyecto final.pdf` | Enunciado del proyecto final. |
+| `Taller - Arquitectura de la información.pdf` | Taller de arquitectura de la información. |
+| `Malla 047 (10 semestres - Completa - 2026).png` | Malla oficial (Resolución 047 de 2020) usada para cargar la malla de la app. |
+| `Horario de Clases 10-Dec-2026(1).xlsx` | Horario exportado del portal; es el formato que cada estudiante sube en *Mi horario*. |
+| `Unimetas_App/` | Código de la aplicación. Guía de desarrollo en [Unimetas_App/README.md](Unimetas_App/README.md). |
+
+## Funcionalidades
+
+**Estudiante**
+- **Mi malla:** las 50 asignaturas (154 créditos) por semestre, con prerrequisitos. Se marca cada materia como pendiente, en curso o aprobada, una por una o **varias a la vez**. Una materia queda bloqueada si le faltan prerrequisitos.
+- **Mi horario:** se sube el Excel (.xlsx) del portal, se elige un grupo por materia y la app avisa los cruces. Cada clase enlaza a *Ubicación*.
+- **Ubicación:** mapa con las sedes Villa Campestre (principal), Príncipe y Victoria, y las clases del día.
+- **Materiales y reseñas:** se comparten archivos y se califica a los docentes. Todo pasa por moderación antes de publicarse.
+- **Tus Apuntes** (plan Premium): cuadernos con lapicero, resaltador y borrador.
+- **Plan Premium:** 30 días, pagados con tarjeta (Wompi) o por llave Bre-B con comprobante. Mientras el plan está activo no se puede volver a pagar.
+- Español e inglés, tema claro y oscuro, instalable en el celular (PWA).
+
+**Administrador**
+- Métricas agregadas, catálogo (malla, docentes, sedes), moderación de materiales y reseñas, y revisión de pagos Bre-B.
+- No ve horarios, apuntes ni el avance de los estudiantes.
+
+## Cómo está construida
+
+```mermaid
+flowchart LR
+  U[Navegador / celular] -->|HTML, JS, CSS| CF[Cloudflare Workers<br/>archivos estáticos]
+  U -->|Auth, datos, archivos| SB[(Supabase<br/>Auth · Postgres con RLS · Storage)]
+  U -->|pago con tarjeta| W[Wompi Web Checkout]
+  U -->|pide el pago| EF1[Edge Function<br/>wompi-checkout]
+  EF1 --> SB
+  W -->|evento firmado| EF2[Edge Function<br/>wompi-webhook]
+  EF2 --> SB
 ```
-- Alumno: botón "Entrar como estudiante de demostración" en `/login`.
-- Admin: `/admin/login` (botón de demostración). El admin solo ve métricas, catálogo, moderación y pagos; nunca apuntes ni datos de alumnos.
-- Tus Apuntes exige plan: en la demo paga con la tarjeta **simulada** en `/plan`, o envía un comprobante Bre-B y apruébalo como admin → Pagos.
-- Mi horario: sube `tests/fixtures/horario-ejemplo.xlsx` (el horario de la sede) y marca tus grupos.
 
-## Malla y horario
-- **Malla**: es por programa, no por estudiante (todos los de Sistemas 3743 tienen la misma). La carga el administrador (Contenido → Materias / Malla / Prerrequisitos). Ya viene cargada la real (50 asignaturas, 154 créditos). Cada alumno solo marca su avance.
-- **Horario**: es por estudiante y cambia cada semestre. El alumno descarga su "Horario de Clases" en Excel (.xlsx) del portal y lo sube en *Mi horario*. El archivo se lee en el navegador (sin librerías), se eligen los grupos (uno por materia), se avisan cruces y se guarda solo la lista de clases, privada (ni el admin la ve). Cada clase enlaza a *Ubicación*, que la ubica en la sede correspondiente del mapa.
-- Sedes: Villa Campestre (principal, Calle 43 No. 43-33), Príncipe (Carrera 22 con Calle 42) y Victoria (Carrera 35 No. 33-60), ubicadas con los puntos de OpenStreetMap. El admin puede ajustarlas en Contenido → Sedes.
+- **Frontend:** Vite + JavaScript sin framework, publicado como sitio estático en Cloudflare.
+- **Backend:** Supabase. La seguridad está en la base de datos, con permisos por fila (RLS) y por columna; no hay servidor propio.
+- **Pagos:** Wompi (en modo de pruebas) a través de dos Edge Functions de Supabase.
 
-## Desplegar
-Guía completa paso a paso: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+## Documentación
 
-## Conectar Supabase real (resumen)
-1. Crea un proyecto en Supabase. Auth → habilita correo; agrega en URL Configuration tu URL local y la de producción.
-2. En el SQL Editor ejecuta `supabase/migrations/20261210000001_unimetas.sql` y luego `supabase/seed.sql` (datos de ejemplo).
-3. Regístrate en la app y vuelve admin con SQL: `update user_roles set role='admin' where user_id = '<tu uuid>';`
-4. Copia `.env.example` a `.env.local` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (solo clave pública; **nunca** `service_role`; el build lo rechaza), `VITE_BREB_KEY`, `VITE_PLAN_PRICE_COP`.
-5. `npm run dev:live` / `npm run build`.
-
-## Pago con tarjeta (Wompi)
-Ver [docs/PAGOS.md](docs/PAGOS.md): Edge Functions `wompi-checkout` y `wompi-webhook`, secretos, URL de eventos y tarjetas de prueba.
-
-## Despliegue (no ejecutado)
-`npm run deploy` usa `wrangler.jsonc` (Cloudflare Workers assets, fallback SPA). Requiere cuenta y autorización del equipo.
-
-## Pruebas
-`npm run lint`, `npm test` (unitarias + esquema SQL real con PGlite), `npm run test:e2e` (Playwright, modo demo; requiere `npx playwright install chromium`).
-
-## Qué NO está verificado
-- Nada se ha probado contra un Supabase real ni en Cloudflare (la migración sí corre en PGlite con auth/storage simulados).
-- Accesibilidad WCAG AA: se usó la paleta y buenas prácticas, pero no hay auditoría axe/lector de pantalla documentada.
-- Docentes del seed tomados del horario de la sede.
-- Pago con tarjeta: código y firmas probados localmente; **no** probado contra el sandbox real de Wompi (no hay cuenta configurada). En demo la pasarela es simulada.
-- Prerrequisitos de la malla: transcritos de las flechas del diagrama oficial; conviene que alguien los revise contra el documento de la universidad.
-- Sin notificaciones (fuera de alcance).
-- El teclado/lápiz táctil del cuaderno se probó con ratón, no en tableta real.
+| Documento | Para qué |
+|---|---|
+| [Guía de desarrollo](Unimetas_App/README.md) | Instalar, correr en modo demo o con Supabase, scripts y estructura del código. |
+| [Arquitectura](Unimetas_App/docs/ARQUITECTURA.md) | Componentes, flujo de datos y decisiones técnicas. |
+| [Base de datos](Unimetas_App/docs/BASE_DE_DATOS.md) | Tablas, reglas de seguridad (RLS), funciones y archivos. |
+| [Despliegue](Unimetas_App/docs/DESPLIEGUE.md) | Supabase + Cloudflare + Wompi, paso a paso, y solución de problemas. |
+| [Pagos](Unimetas_App/docs/PAGOS.md) | Pago con tarjeta (Wompi) y Bre-B. |
+| [Administración](Unimetas_App/docs/ADMINISTRACION.md) | Crear el administrador y operar la app día a día. |
+| [Pruebas](Unimetas_App/docs/PRUEBAS.md) | Qué se prueba, cómo correrlo y qué falta verificar. |
